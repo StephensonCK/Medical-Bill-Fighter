@@ -22,11 +22,28 @@ class Report:
     def __init__(self):
         self.findings = []
         self.warnings = []
+        self.lines = {}  # line id -> (document name, line)
 
-    def add(self, check, label, amount, line_ids, contact):
+    def evidence(self, line_id):
+        """The exact line behind a finding, as the person can find it on the document."""
+        document, line = self.lines[line_id]
+        keys = ("id", "source", "date", "code", "modifier", "description", "amount",
+                "insurer_paid", "patient_owes", "status", "network")
+        shown = {"document": document}
+        for key in keys:
+            value = line.get(key)
+            if value not in (None, ""):
+                shown[key] = str(value)
+        return shown
+
+    def add(self, check, label, amount, line_ids, contact, totals=None):
+        """`totals` lists document-level figures (not lines) that the finding rests on."""
+        evidence = [self.evidence(i) for i in line_ids if i in self.lines]
+        evidence += totals or []
         self.findings.append({"check": check, "label": label,
                               "amount": None if amount is None else str(amount),
-                              "line_ids": line_ids, "contact": contact})
+                              "line_ids": line_ids, "contact": contact,
+                              "evidence": evidence})
 
     def warn(self, message):
         self.warnings.append(message)
@@ -46,12 +63,23 @@ def read_lines(section, name, report):
     return lines
 
 
+def figure(document, field, value, source=None):
+    """A document-level number (a total or balance) shown as evidence."""
+    shown = {"document": document, "field": field, "value": None if value is None else str(value)}
+    if source:
+        shown["source"] = source
+    return shown
+
+
 def check_totals(bill, lines, report):
+    src = bill.get("source")
     charges = money(bill.get("charges"))
     if charges is not None and lines and all(l["amount"] is not None for l in lines):
         total = sum((l["amount"] for l in lines), ZERO)
         if charges > total:
-            report.add("total_mismatch", "looks_wrong", charges - total, [], "provider")
+            report.add("total_mismatch", "mismatch", charges - total, [], "provider",
+                       [figure("bill", "stated charges", charges, src),
+                        figure("bill", "sum of the itemized lines", total, src)])
         elif charges < total:
             report.warn(f"Bill lines add up to {total}, more than the stated charges {charges}. "
                         "Check for a discount or a misread line.")
@@ -60,7 +88,11 @@ def check_totals(bill, lines, report):
     if None not in (charges, payments, balance):
         expected = charges - payments - (money(bill.get("adjustments")) or ZERO)
         if balance > expected:
-            report.add("total_mismatch", "looks_wrong", balance - expected, [], "provider")
+            report.add("total_mismatch", "mismatch", balance - expected, [], "provider",
+                       [figure("bill", "charges", charges, src),
+                        figure("bill", "payments", payments, src),
+                        figure("bill", "adjustments", money(bill.get("adjustments")) or ZERO, src),
+                        figure("bill", "balance asked", balance, src)])
 
 
 def check_duplicates(lines, report):
@@ -77,7 +109,7 @@ def check_duplicates(lines, report):
     for key, ids in groups.items():
         extra = len(ids) - credits[key] - 1
         if extra > 0:
-            report.add("duplicate", "ask", key[3] * extra, ids, "provider")
+            report.add("duplicate", "question", key[3] * extra, ids, "provider")
 
 
 def match_lines(bill_lines, eob_lines, report):
@@ -127,13 +159,13 @@ def match_lines(bill_lines, eob_lines, report):
     split = {b["id"] for b, _ in pairs if sum(x["id"] == b["id"] for x, _ in pairs) > 1}
     for b, e in pairs:
         if b["id"] not in split and None not in (b["amount"], e["amount"]) and b["amount"] != e["amount"]:
-            report.add("charge_differs", "ask", abs(b["amount"] - e["amount"]),
+            report.add("charge_differs", "question", abs(b["amount"] - e["amount"]),
                        [b["id"], e["id"]], "provider")
     for b in open_bill:
         if b["amount"] is None or b["amount"] > 0:
-            report.add("not_on_eob", "ask", b["amount"], [b["id"]], "provider")
+            report.add("not_on_eob", "question", b["amount"], [b["id"]], "provider")
     for e in open_eob:
-        report.add("not_on_bill", "ask", e["amount"], [e["id"]], "insurer")
+        report.add("not_on_bill", "question", e["amount"], [e["id"]], "insurer")
     unmatched = sum((max(b["amount"] or ZERO, ZERO) for b in open_bill), ZERO)
     return pairs, unmatched, bool(open_eob)
 
@@ -144,9 +176,9 @@ def check_claims(eob_lines, pairs, report):
         ids = [bill_id[e["id"]], e["id"]] if e["id"] in bill_id else [e["id"]]
         status = str(e.get("status", "")).lower()
         if status == "denied":
-            report.add("denied", "ask", money(e.get("patient_owes")), ids, "insurer")
+            report.add("denied", "question", money(e.get("patient_owes")), ids, "insurer")
         if str(e.get("network", "")).lower().startswith("out"):
-            report.add("out_of_network", "ask", money(e.get("patient_owes")), ids, "insurer")
+            report.add("out_of_network", "question", money(e.get("patient_owes")), ids, "insurer")
 
 
 def total_of(lines, field):
@@ -170,18 +202,24 @@ def check_balance(data, bill, eob, eob_lines, unmatched, extra_on_eob, report):
         excess = max(balance - max(owes - paid_by_patient, ZERO), ZERO)
         # Lines missing from the EOB may explain part of the excess, but not more than their value.
         unexplained = excess - unmatched
+        totals = [figure("bill", "balance asked", balance, bill.get("source")),
+                  figure("eob", "patient owes", owes, eob.get("source")),
+                  figure("receipts", "patient already paid", paid_by_patient)]
         if unexplained > 0:
-            report.add("balance_exceeds_eob", "looks_wrong", unexplained, [], "provider")
+            report.add("balance_exceeds_eob", "mismatch", unexplained, [], "provider", totals)
         elif excess > 0:
-            report.add("balance_exceeds_eob", "ask", excess, [], "provider")
+            report.add("balance_exceeds_eob", "question", excess, [], "provider", totals)
     payments = money(bill.get("payments"))
     insurer_paid = total_of(eob_lines, "insurer_paid")
     if payments is not None and insurer_paid is not None:
         missing = insurer_paid + paid_by_patient - payments
         if missing > 0:
             # EOB lines absent from the bill may mean some payments belong elsewhere.
-            report.add("payment_not_credited", "ask" if extra_on_eob else "looks_wrong",
-                       missing, [], "provider")
+            report.add("payment_not_credited", "question" if extra_on_eob else "mismatch",
+                       missing, [], "provider",
+                       [figure("bill", "payments received", payments, bill.get("source")),
+                        figure("eob", "insurer paid", insurer_paid, eob.get("source")),
+                        figure("receipts", "patient already paid", paid_by_patient)])
     return excess
 
 
@@ -218,6 +256,9 @@ def check(data):
     bill_lines = read_lines(bill, "Bill", report)
     eob = data.get("eob") or {}
     eob_lines = read_lines(eob, "EOB", report)
+    for name, group in (("bill", bill_lines), ("eob", eob_lines)):
+        for l in group:
+            report.lines[l.get("id")] = (name, l)
     ids = [l.get("id") for l in bill_lines + eob_lines]
     if None in ids or len(set(ids)) != len(ids):
         raise ValueError("Every line on both documents needs a unique id.")
