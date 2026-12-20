@@ -40,8 +40,12 @@ Claude will show you what it read from your documents. **Compare that with the o
 
 ## Reading your results
 
-- **Looks wrong:** the numbers don't agree. Ask for a correction.
-- **Ask them to explain:** it might be fine. For example, two identical X-rays could be a mistake, or you might really have had two.
+Every flag is a possible discrepancy, not a confirmed billing mistake. An insurance statement (EOB) is not always the final amount you owe, and a difference between it and your bill can have an innocent cause, such as a later adjustment. Only the provider or insurer can confirm an error.
+
+- **Numbers don't agree:** two figures conflict. Ask for an explanation or a correction.
+- **Needs an explanation:** it might be fine. For example, two identical X-rays could be a mistake, or you might really have had two.
+
+Each flag lists the exact line behind it (which document, line, date, code and amount), so you can check it against your papers before you call.
 
 Fill in any spot marked `[BLANK]` before sending a letter. When you call, write down the date, the person's name and the reference number.
 
