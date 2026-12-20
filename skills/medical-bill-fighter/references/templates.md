@@ -10,8 +10,8 @@ Delete the parts that do not apply.
 and my insurer's statement, and I have some questions before I pay."
 
 **For each finding:** name the line, date and dollar amount, then:
-- Looks wrong: "These don't agree: [fact from bill] and [fact from EOB]. Can you correct it or show me why it's right?"
-- Ask: "Can you explain this line? [fact]. Was it done twice, or entered twice?"
+- Numbers don't agree: "I see a difference: [fact from bill, with page and line] and [fact from EOB, with page and line]. Can you tell me whether the EOB has been updated, or show me how the bill was worked out?"
+- Needs an explanation: "Can you explain this line? [fact, with page and line]. Is it a separate service, or was it entered twice?"
 
 **If they push back:**
 - "That's what the system shows." → "Can you send me the record that supports the charge?"
@@ -21,14 +21,14 @@ and my insurer's statement, and I have some questions before I pay."
 **Before hanging up:** "Can you send a corrected statement? What's the reference number?"
 **Write down:** date, time, name, reference number, what they promised and by when.
 
-## Letter to the provider (billing errors and questions)
+## Letter to the provider (possible discrepancies and questions)
 [Date]
 [Your name, address, phone]
 [Provider billing office and address]
 Re: Account [number], patient [name], service date [date]
 
-I am disputing or asking about the following items on my bill:
-1. [Line, date, code, amount]. [What the bill shows and what the EOB shows.] Please [correct / explain].
+I am asking about the following possible discrepancies on my bill:
+1. [Bill page and line, date, code, amount]. [EOB page and line, and what it shows.] Please [explain / correct if it is an error].
 
 Please review these items, send a corrected itemized statement or a written explanation, and
 place the account on hold, with no collection activity, while you review it. Please reply
