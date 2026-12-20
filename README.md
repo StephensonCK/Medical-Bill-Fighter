@@ -55,7 +55,7 @@ Fill in any spot marked `[BLANK]` before sending a letter. When you call, write 
 - It isn't legal or medical advice.
 - Nothing is sent for you. You decide what to send and when.
 - Appeals have deadlines, so don't wait. The date on your insurer's notice counts.
-- This is a new tool. It has been tested on made-up bills, but not yet on real PDFs or photos.
+
 
 ## Your privacy
 
